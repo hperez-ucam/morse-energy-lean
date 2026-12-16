@@ -1,0 +1,141 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.6cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\R}{\mathbb{R}}
+\title{Lower bounds for the energy per atom of Morse clusters, including sodium, silver and C$_{60}$, verified in Lean}
+\author{Horacio P\'erez-S\'anchez\\[4pt]
+\normalsize Structural Bioinformatics and High Performance Computing Research Group (BIO-HPC),\\
+\normalsize HiTech Innovation Hub, UCAM Universidad Cat\'olica de Murcia, 30107 Murcia, Spain\\[3pt]
+\normalsize \href{mailto:hperez@ucam.edu}{hperez@ucam.edu} \quad ORCID \href{https://orcid.org/0000-0003-4468-7898}{0000-0003-4468-7898}}
+\date{16 December 2026 \quad (HPS:2612.002, version 1)}
+\begin{document}
+\maketitle
+\begin{abstract}
+For the Morse potential $V_\alpha(r)=e^{2\alpha(1-r)}-2e^{\alpha(1-r)}$ in three dimensions we prove lower bounds $-B_\alpha N$ for the energy of every configuration of $N$ points, at seven values of the range parameter $\alpha$. They include the values used for sodium, silver and C$_{60}$. At $\alpha=6$ we obtain $-7.4643$ per atom. The best published bound we know of is $-38.65$, and the best crystal gives $-6.894$. The bounds need no estimate of the minimal distance between atoms, so they also cover long-range potentials ($\alpha<4.967$), where the earlier cluster bounds do not apply. The method is the classical one of functions of positive type, optimized by linear programming. With sums of exponentials, the two conditions it requires become the non-negativity of two integer polynomials. The complete proof, including the Fourier analysis, is formalized in Lean~4 with Mathlib and uses only the three standard axioms.
+\end{abstract}
+
+\section{Result}
+The Morse potential models pair interactions in clusters of metals and of large molecules. In reduced units,
+\[ V_\alpha(r)=e^{2\alpha(1-r)}-2e^{\alpha(1-r)},\qquad \min V_\alpha=V_\alpha(1)=-1 . \]
+The parameter $\alpha$ sets the range of the attraction. At $\alpha=6$ the well has the same curvature as the Lennard-Jones well. Values suggested for real systems are $\alpha=3.148$ for sodium and $4.264$ for silver~\cite{GW}, and $13.62$ for C$_{60}$~\cite{DW}.
+
+\begin{theorem}\label{main}
+For every $N$ and all $x_1,\dots,x_N\in\R^3$,
+\[ \sum_{1\le i<j\le N}V_\alpha(|x_i-x_j|)\;\ge\;-B_\alpha N, \]
+with $B_\alpha$ as in Table~\ref{tab:main}.
+\end{theorem}
+
+\begin{table}[ht]\centering
+\begin{tabular}{llrlrrr}\toprule
+$\alpha$ & System & \multicolumn{2}{l}{Earlier bound} & $-B_\alpha$ & Crystal & Excess\\\midrule
+3 & & $-181.6$ & R & $\mathbf{-23.3969}$ & $-22.8057$ & 2.6\,\%\\
+3.148 & Na & $-247.9$ & R & $\mathbf{-18.4529}$ & $-17.9354$ & 2.9\,\%\\
+4.264 & Ag & $-2456$ & R & $\mathbf{-9.5750}$ & $-9.0596$ & 5.7\,\%\\
+6 & & $-38.65$ & \cite{AS2} & $\mathbf{-7.4643}$ & $-6.8935$ & 8.3\,\%\\
+10 & & $-22.41$ & \cite{AS2} & $\mathbf{-6.9055}$ & $-6.1128$ & 13.0\,\%\\
+13.62 & C$_{60}$ & \multicolumn{2}{l}{not tabulated} & $\mathbf{-7.1092}$ & $-6.0225$ & 18.0\,\%\\
+14 & & $-18.73$ & \cite{AS2} & $\mathbf{-7.1099}$ & $-6.0191$ & 18.1\,\%\\
+\bottomrule\end{tabular}
+\caption{Energy per atom, counting each pair once. ``Crystal'' is the lowest value among the fcc, hcp and bcc crystals at optimal density, computed numerically; no valid bound can lie above it. ``Excess'' is the distance from our bound to that value. R: Ruelle's bound $-V_\alpha(0)/2$.}\label{tab:main}
+\end{table}
+
+\paragraph{Relation to earlier work.} Linear energy bounds for Morse clusters were given by Vink\'o~\cite{Vi}, Vink\'o and Neumaier~\cite{VN}, and Addis and Schachinger~\cite{AS1,AS2}. They first bound the minimal distance between atoms, which is hard for Morse because $V_\alpha(0)$ is finite, and they cover $\alpha\ge4.967$. For smaller $\alpha$ the only general bound we know of is Ruelle's: if $\alpha>\ln16$, then $V_\alpha$ is of positive type and the energy is at least $-\frac12V_\alpha(0)N$.
+
+The method is not new. Stability from functions of positive type goes back to Fisher and Ruelle~\cite{FR,Ruelle}, and Vink\'o and Neumaier~\cite[p.~490]{VN} note explicitly that a minorant of positive type suffices. Choosing that minorant by linear programming is the idea of Cohn and Elkies~\cite{CE} and Cohn and Kumar~\cite{CK}. Colbrook~\cite{C} used it for the planar Lennard-Jones potential and obtained the exact constant, and a companion note~\cite{HPS1} treats Lennard-Jones in three dimensions. What we add is its use for the Morse potential, with explicit certificates and their formal verification. We searched citation indexes, arXiv and the web on 16 December 2026 and found no better bounds than those in Table~\ref{tab:main}. That search cannot exclude them.
+
+\section{Proof}
+\begin{lemma}\label{lp}
+Let $w\ge0$ be integrable on $\R^3$, and suppose that $g(|x|)=\int_{\R^3}w(\xi)\cos(x\cdot\xi)\,d\xi$ satisfies $g\le V_\alpha$ on $[0,\infty)$. Then $\sum_{i<j}V_\alpha(|x_i-x_j|)\ge-\frac12g(0)N$ for all $x_1,\dots,x_N\in\R^3$.
+\end{lemma}
+\begin{proof}
+Since $\sum_{i,j}\cos((x_i-x_j)\cdot\xi)=\big(\sum_i\cos x_i\cdot\xi\big)^2+\big(\sum_i\sin x_i\cdot\xi\big)^2\ge0$, integrating against $w$ gives $\sum_{i,j}g(|x_i-x_j|)\ge0$. The diagonal terms contribute $N\,g(0)$ and the others at most $2\sum_{i<j}V_\alpha(|x_i-x_j|)$.
+\end{proof}
+
+\begin{lemma}\label{yuk}
+For $a>0$ and $x\in\R^3$,
+\[ \int_{\R^3}\frac{\cos(x\cdot\xi)}{(a^2+|\xi|^2)^2}\,d\xi=\frac{\pi^2}{a}\,e^{-a|x|}. \]
+\end{lemma}
+\begin{proof}
+Write $(a^2+|\xi|^2)^{-2}=\int_0^\infty2s^3e^{-s^2(a^2+|\xi|^2)}\,ds$ and exchange the integrals. The Gaussian integral over $\xi$ equals $(\sqrt\pi/s)^3e^{-|x|^2/(4s^2)}$. There remains
+\[ 2\pi^{3/2}\int_0^\infty e^{-a^2s^2-|x|^2/(4s^2)}\,ds=2\pi^{3/2}e^{-a|x|}\int_0^\infty e^{-(as-|x|/(2s))^2}\,ds=2\pi^{3/2}e^{-a|x|}\,\frac{\sqrt\pi}{2a}, \]
+where the last step is the Cauchy--Schl\"omilch substitution.
+\end{proof}
+
+\paragraph{The certificates.} Let $m$ be a positive integer and $h=\alpha/m$. We take
+\[ g(r)=\sum_{j=m}^{J}c_j\,e^{-jhr},\qquad 10^6c_j\in\mathbb Z . \]
+By Lemma~\ref{yuk}, $g$ is the transform of a weight $w$ that, with $q=|\xi|^2/h^2$, is a positive multiple of $\sum_jj\,c_j/(j^2+q)^2$. Put $u=e^{-hr}\in(0,1]$ and $\rho=e^\alpha$, so that $V_\alpha=\rho^2u^{2m}-2\rho u^m$. Lemma~\ref{lp} then requires
+\begin{itemize}
+\item[(A)] $\displaystyle\sum_{j=m}^{J}\frac{j\,c_j}{(j^2+q)^2}\ge0$ for all $q\ge0$;
+\item[(B)] $\displaystyle\rho^2u^m-2\rho-\sum_{j=m}^{J}c_j\,u^{j-m}\ge0$ for $0<u\le1$.
+\end{itemize}
+In (B) we use rational bounds $\rho_-\le e^\alpha\le\rho_+$, with $\rho_-^2$ in the first term and $\rho_+$ in the second. After clearing denominators, (A) and (B) state that two polynomials with integer coefficients are non-negative.
+
+To show that such a polynomial $f$ is non-negative on $[a,a+\ell]$, substitute $x=a+\ell/(1+t)$ with $t\ge0$ and clear denominators. It is enough that every coefficient in $t$ is non-negative and $f(a)\ge0$. On $[a,\infty)$ use $x=a+t$. Table~\ref{cert} gives the number of intervals needed. Theorem~\ref{main} follows with $B_\alpha$ equal to $g(0)/2=\frac12\sum_jc_j$, rounded up. \qed
+
+\begin{table}[ht]\centering
+\begin{tabular}{lrrrrr}\toprule
+$\alpha$ & $m$ & $J$ & $g(0)/2$ & intervals for (A) & intervals for (B)\\\midrule
+3 & 3 & 18 & 23.3968415 & 8 & 13\\
+3.148 & 3 & 18 & 18.4528775 & 9 & 14\\
+4.264 & 5 & 22 & 9.5749390 & 9 & 18\\
+6 & 6 & 24 & 7.4642255 & 12 & 19\\
+10 & 8 & 28 & 6.9054045 & 13 & 15\\
+13.62 & 10 & 30 & 7.1091730 & 13 & 4\\
+14 & 10 & 30 & 7.1098645 & 15 & 5\\
+\bottomrule\end{tabular}
+\caption{The seven certificates.}\label{cert}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{rr@{\qquad}rr}\toprule $j$ & $10^6c_j$ & $j$ & $10^6c_j$\\\midrule
+6 & $-200388989098$ & 16 & $-23423911855149203166$ \\
+7 & $10426830014115$ & 17 & $30044215064227437063$ \\
+8 & $-237696236256359$ & 18 & $-30215634085643356976$ \\
+9 & $3156758253988834$ & 19 & $23558242886112517096$ \\
+10 & $-27574151761537195$ & 20 & $-13953226482002451864$ \\
+11 & $169600207007394584$ & 21 & $6067745510990638982$ \\
+12 & $-767224628446945058$ & 22 & $-1826881498542856308$ \\
+13 & $2628371199390637369$ & 23 & $340243819532712996$ \\
+14 & $-6954031237564276713$ & 24 & $-29531405703903887$ \\
+15 & $14386667369109364036$ & & \\
+\bottomrule\end{tabular}
+\caption{Coefficients for $\alpha=6$. The others are in the code.}\label{coef}
+\end{table}
+
+\paragraph{How the certificates were found.} We minimized $g(0)$ by floating-point linear programming over the coefficients $c_j$, imposing (A) and (B) on a grid with a small margin, and rounded the result. This search is not part of the proof. Some numerical solutions violated a condition between grid points, and the exact check rejected them.
+
+\paragraph{Limits.} The bounds are not sharp. The excess over the crystal grows as the attraction becomes shorter. In that limit the energy approaches a count of contacts, as in sphere packing, where linear programming bounds in three dimensions are not sharp either. The bounds say nothing about the structure of optimal clusters or about the minimal distance between atoms.
+
+\section{Formal verification}
+All seven bounds are proved in Lean~4.35.0 with Mathlib. For sodium the statement is
+\begin{small}\begin{verbatim}
+theorem morse_energy_sodium (N : Nat) (x : Fin N -> EuclideanSpace Real (Fin 3)) :
+    -(184529 / 10000 : Real) * N <= sum i, sum j in Finset.Ioi i,
+      (Real.exp (2 * (787 / 250) * (1 - dist (x i) (x j)))
+        - 2 * Real.exp ((787 / 250) * (1 - dist (x i) (x j))))
+\end{verbatim}\end{small}
+\noindent(with ASCII replacing some symbols). The development covers both lemmas and a general theorem: any list of integers that passes the positivity test gives a bound for every $N$. The test is itself proved correct and is evaluated by the Lean kernel. The proof contains no \texttt{sorry}, does not use \texttt{native\_decide}, and depends only on the axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. All modules were also replayed with \texttt{leanchecker}. As a control, the kernel rejects two altered certificates.
+
+\paragraph{Code.} The Lean sources, the certificates and the search scripts are archived with this note at \href{https://doi.org/10.5281/zenodo.25307896}{doi:10.5281/zenodo.25307896}.
+
+\paragraph{Author contribution and use of AI.} The exploration was conceived by the author: to search theoretical chemistry for open problems that can be reduced to finite certificates and settled by machine-checked proof, following recent work of this kind in combinatorics. The author directed the search. Claude (Anthropic), an AI system, worked under that direction. It proposed the Morse problem, the bounds and the method, computed the certificates, wrote the Lean proof and drafted this note. The author takes responsibility for the content. The note has not been peer reviewed.
+
+\begin{thebibliography}{99}\small
+\bibitem{AS1} B.~Addis and W.~Schachinger, Improved bounds for interatomic distance in Morse clusters, \emph{Oper.\ Res.\ Lett.}\ 37 (2009), 290--294.
+\bibitem{AS2} B.~Addis and W.~Schachinger, Morse potential energy minimization: improved bounds for optimal configurations, \emph{Comput.\ Optim.\ Appl.}\ 47 (2010), 129--131.
+\bibitem{CE} H.~Cohn and N.~Elkies, New upper bounds on sphere packings~I, \emph{Ann.\ of Math.}\ 157 (2003), 689--714.
+\bibitem{CK} H.~Cohn and A.~Kumar, Universally optimal distribution of points on spheres, \emph{J.\ Amer.\ Math.\ Soc.}\ 20 (2007), 99--148.
+\bibitem{C} M.~J.~Colbrook, The bulk energy of the planar Lennard--Jones potential, preprint, 31 October 2026, \href{https://doi.org/10.5281/zenodo.23835693}{doi:10.5281/zenodo.23835693}.
+\bibitem{DW} J.~P.~K.~Doye and D.~J.~Wales, The effect of the range of the potential on the structure and stability of simple liquids: from clusters to bulk, from sodium to C$_{60}$, \emph{J.\ Phys.\ B}\ 29 (1996), 4859--4894.
+\bibitem{FR} M.~E.~Fisher and D.~Ruelle, The stability of many-particle systems, \emph{J.\ Math.\ Phys.}\ 7 (1966), 260--270.
+\bibitem{GW} L.~A.~Girifalco and V.~G.~Weizer, Application of the Morse potential function to cubic metals, \emph{Phys.\ Rev.}\ 114 (1959), 687--690.
+\bibitem{HPS1} H.~P\'erez-S\'anchez, A lower bound of $-9.1773$ for the Lennard-Jones energy per particle in three dimensions, verified in Lean, HPS:2612.001 (2026), \url{https://github.com/hperez-ucam/lennard-jones-stability-lean}.
+\bibitem{Ruelle} D.~Ruelle, \emph{Statistical Mechanics: Rigorous Results}, Benjamin, New York, 1969.
+\bibitem{Vi} T.~Vink\'o, Minimal inter-particle distance in atom clusters, \emph{Acta Cybernet.}\ 17 (2005), 105--119.
+\bibitem{VN} T.~Vink\'o and A.~Neumaier, New bounds for Morse clusters, \emph{J.\ Global Optim.}\ 39 (2007), 483--494.
+\end{thebibliography}
+\end{document}
